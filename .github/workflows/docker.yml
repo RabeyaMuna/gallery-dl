@@ -1,6 +1,9 @@
-name: docker
+name: Docker Images
 
 on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 0 * * *'
   push:
     tags:
     - v[0-9]+.[0-9]+.[0-9]+
@@ -8,49 +11,52 @@ on:
 permissions:
   packages: write
 
-jobs:
-  docker:
+concurrency:
+  group: docker
+  cancel-in-progress: false
 
+jobs:
+  build:
+
+    if: github.repository == 'mikf/gallery-dl'
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: gdl-org/clone@c54f55c32557e4755f08232bdb8a60f94a26fbdd  # v1.0.0
 
-    # https://github.com/docker/setup-buildx-action
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v3
-
-    # https://github.com/docker/login-action
-    - name: Login to GitHub Container Registry
-      uses: docker/login-action@v3
-      with:
-        registry: ghcr.io
-        username: ${{ github.repository_owner }}
-        password: ${{ secrets.GHCR_TOKEN }}
-
-    - name: Login to DockerHub
-      uses: docker/login-action@v3
-      with:
-        username: ${{ secrets.DOCKERHUB_USERNAME }}
-        password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-    # https://github.com/docker/metadata-action
-    - name: Generate Docker tags
-      uses: docker/metadata-action@v5
+    - uses: docker/metadata-action@030e881283bb7a6894de51c315a6bfe6a94e05cf  # v6.0.0
       id: metadata
       with:
         images: |
           mikf123/gallery-dl
           ghcr.io/mikf/gallery-dl
         tags: |
-          type=sha,format=long,prefix=
           type=ref,event=tag
+          type=raw,value=dev
+          type=sha,format=long,prefix=
+          type=raw,priority=500,value={{date 'YYYY.MM.DD'}}
 
-    # https://github.com/docker/build-push-action
-    - name: Build image
-      uses: docker/build-push-action@v5
+    - uses: docker/setup-qemu-action@ce360397dd3f832beb865e1373c09c0e9f86d70a  # v4.0.0
+
+    - uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd  # v4.0.0
+
+    - name: Login to DockerHub
+      uses: docker/login-action@4907a6ddec9925e35a0a9e82d7399ccc52663121  # v4.1.0
       with:
+        username: ${{ secrets.DOCKERHUB_USERNAME }}
+        password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+    - name: Login to GitHub Container Registry
+      uses: docker/login-action@4907a6ddec9925e35a0a9e82d7399ccc52663121  # v4.1.0
+      with:
+        registry: ghcr.io
+        username: ${{ github.repository_owner }}
+        password: ${{ secrets.GHCR_TOKEN }}
+
+    - uses: docker/build-push-action@bcafcacb16a39f128d818304e6c9c0c18556b85f  # v7.1.0
+      with:
+        context: .
         push: true
         tags: ${{ steps.metadata.outputs.tags }}
         labels: ${{ steps.metadata.outputs.labels }}
-        platforms: linux/amd64
+        platforms: linux/amd64,linux/arm64
