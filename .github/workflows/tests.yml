@@ -1,47 +1,38 @@
 name: Tests
 
-on:
-  workflow_dispatch:
-  schedule:
-    - cron: '0 0 * * *'
-  push:
-    branches:
-    - master
-  pull_request:
-    branches:
-    - master
-
+on: push
 jobs:
   test:
 
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-20.04
     strategy:
       fail-fast: false
       matrix:
         python-version:
-        - "3.8"
-        - "3.9"
-        - "3.10"
-        - "3.11"
-        - "3.12"
-        - "3.13"
-        - "3.14"
-        - "3.15"
-        - "pypy3.9"
-        - "pypy3.11"
-        - "pypy3.12"
+        - '3.5'
+        - '3.6'
+        - '3.7'
+        - '3.8'
+        - '3.9'
+        - '3.10'
+        - '3.11'
+        - '3.12'
+        - '3.13'
+        - pypy3.9
 
     steps:
-    - uses: gdl-org/clone@c54f55c32557e4755f08232bdb8a60f94a26fbdd  # v1.0.0
+    - uses: actions/checkout@v4
 
     - name: Check file permissions
       run: |
         if [[ "$(find ./gallery_dl -type f -not -perm 644)" ]]; then exit 1; fi
 
     - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405  # v6.2.0
+      uses: actions/setup-python@v5
       with:
         python-version: ${{ matrix.python-version }}
+      env:
+        PIP_TRUSTED_HOST: pypi.python.org pypi.org files.pythonhosted.org
 
     - name: Install dependencies
       run: |
@@ -51,7 +42,10 @@ jobs:
     - name: Install yt-dlp
       run: |
         case "${{ matrix.python-version }}" in
-            3.8|3.9|3.10|pypy3.9)
+            3.4|3.5)
+                # don't install yt-dlp
+                ;;
+            3.6|3.7|3.8)
                 # install from PyPI
                 pip install yt-dlp
                 ;;
@@ -63,7 +57,14 @@ jobs:
 
     - name: Lint with flake8
       run: |
-        flake8 .
+        case "${{ matrix.python-version }}" in
+            3.4|3.5|3.6|3.7)
+                flake8 --extend-exclude scripts/export_tests.py,scripts/pyprint.py .
+                ;;
+            *)
+                flake8 .
+                ;;
+        esac
 
     - name: Run tests
       run: |
